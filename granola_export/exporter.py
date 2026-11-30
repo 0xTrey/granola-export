@@ -17,7 +17,7 @@ from pathlib import Path
 
 from granola_reader import GranolaReader
 
-from .store import DB_PATH, SCHEMA
+from .store import DB_PATH, SCHEMA, secure_db_path
 
 PERSONAL_DOMAINS = frozenset({
     "gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "icloud.com",
@@ -28,12 +28,13 @@ PERSONAL_DOMAINS = frozenset({
 
 
 def _connect(db_path: Path) -> sqlite3.Connection:
-    db_path.parent.mkdir(parents=True, exist_ok=True)
+    secure_db_path(db_path)
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
+    secure_db_path(db_path)
     return conn
 
 
@@ -189,6 +190,7 @@ def status(db_path: Path = DB_PATH):
         print("Database not found. Run 'granola-export sync' first.")
         return
 
+    secure_db_path(db_path)
     conn = sqlite3.connect(str(db_path))
     conn.row_factory = sqlite3.Row
 

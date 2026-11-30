@@ -5,6 +5,7 @@ Consumer-facing. Only depends on sqlite3 (stdlib). Does not import granola_reade
 """
 
 import sqlite3
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Optional
@@ -59,6 +60,18 @@ CREATE INDEX IF NOT EXISTS idx_panels_template ON panels(template);
 """
 
 
+def secure_db_path(db_path: Path) -> None:
+    """Restrict the database directory and file before SQLite opens it."""
+    db_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(db_path.parent, 0o700)
+    if db_path.exists():
+        os.chmod(db_path, 0o600)
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(str(db_path) + suffix)
+        if sidecar.exists():
+            os.chmod(sidecar, 0o600)
+
+
 class MeetingStore:
     """Read-only query interface to the granola-export SQLite database."""
 
@@ -68,11 +81,13 @@ class MeetingStore:
 
     def _ensure_db(self):
         """Create database and schema if they don't exist."""
-        self._db_path.parent.mkdir(parents=True, exist_ok=True)
+        secure_db_path(self._db_path)
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+        secure_db_path(self._db_path)
 
     def _connect(self) -> sqlite3.Connection:
+        secure_db_path(self._db_path)
         conn = sqlite3.connect(str(self._db_path))
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL")
